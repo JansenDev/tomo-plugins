@@ -83,6 +83,19 @@ details{border-bottom:1px solid var(--linea);padding-block:12px}summary{cursor:p
   "fecha": "time",
   "recientesPrimero": false
 }</code></pre></div></li>
+<li><div><h3>Si un capítulo tiene varios enlaces</h3><p>Algunas webs ofrecen versiones, idiomas o servidores distintos para el mismo capítulo. Agrega <code>opciones</code> dentro de <code>capitulos</code>: Tomo mostrará cada enlace como una versión, con su nombre.</p><p>Aquí el propio enlace es la opción; por eso se usa <code>@href</code> y el nombre va vacío, que significa «todo su texto». Con <code>opciones</code> ya no hace falta <code>capitulos.enlace</code>.</p></div><div><pre><code>&lt;li class="cap"&gt;
+  &lt;b&gt;Capítulo 1&lt;/b&gt;
+  &lt;a class="<mark>opcion</mark>" <mark>href</mark>="/1"&gt;Color&lt;/a&gt;
+  &lt;a class="<mark>opcion</mark>" <mark>href</mark>="/1g"&gt;Gris&lt;/a&gt;
+&lt;/li&gt;</code></pre><pre style="margin-top:12px"><code>"capitulos": {
+  "elemento": "li.cap",
+  "titulo": "b",
+  "opciones": {
+    "elemento": "a.opcion",
+    "enlace": "@href",
+    "nombre": ""
+  }
+}</code></pre></div></li>
 <li><div><h3>4. Las imágenes</h3><p>Abre un capítulo e inspecciona una página. El selector debe tomar <strong>solo las páginas</strong>, no logos ni anuncios. Si la dirección real está en <code>data-src</code>, usa <code>img@data-src</code>.</p></div><div><pre><code>&lt;div class="<mark>lector</mark>"&gt;
   &lt;<mark>img src</mark>="/p/faro-1-01.jpg"&gt;
   &lt;<mark>img src</mark>="/p/faro-1-02.jpg"&gt;
@@ -124,7 +137,9 @@ details{border-bottom:1px solid var(--linea);padding-block:12px}summary{cursor:p
 <tr><td><code>lista.siguiente</code></td><td>No</td><td>Algo que solo existe si hay más páginas. Sin él, Tomo lee solo la primera</td></tr>
 <tr><td><code>busqueda.ruta</code></td><td>No</td><td>Debe incluir <code>{texto}</code></td></tr>
 <tr><td><code>detalle</code></td><td>No</td><td><code>titulo</code>, <code>autor</code>, <code>descripcion</code>, <code>portada</code> y <code>generos</code> de la página de la obra</td></tr>
-<tr><td><code>capitulos.elemento</code>, <code>capitulos.enlace</code></td><td>Sí</td><td>Cada capítulo y su dirección</td></tr>
+<tr><td><code>capitulos.elemento</code></td><td>Sí</td><td>Cada capítulo</td></tr>
+<tr><td><code>capitulos.enlace</code></td><td>Sí, salvo con <code>opciones</code></td><td>La dirección donde se lee</td></tr>
+<tr><td><code>capitulos.opciones</code></td><td>No</td><td>Varios enlaces por capítulo: <code>elemento</code>, <code>enlace</code> y <code>nombre</code></td></tr>
 <tr><td><code>capitulos.titulo</code>, <code>capitulos.fecha</code></td><td>No</td><td>Texto y fecha del capítulo</td></tr>
 <tr><td><code>capitulos.formatoFecha</code></td><td>No</td><td>Si falta, <code>yyyy-MM-dd</code>. Para 14/03/2026 es <code>dd/MM/yyyy</code></td></tr>
 <tr><td><code>capitulos.recientesPrimero</code></td><td>No</td><td>Si falta, <code>true</code></td></tr>
@@ -188,20 +203,21 @@ function calcular(){
   const base=new URL(p.url).href,doc=new DOMParser().parseFromString($("html").value,"text/html");
   const pedir=(o,...c)=>c.forEach(k=>{if(!p[o]?.[k])throw Error(`Falta «${o}.${k}».`)});
   if(modo==="paginas"){pedir("paginas","imagen");return {n:"imágenes",filas:[...new Set(leer(doc.documentElement,p.paginas.imagen,base))]}}
-  pedir(modo,"elemento","enlace");
+  const op=modo==="capitulos"&&p.capitulos?.opciones;
+  op?pedir(modo,"elemento"):pedir(modo,"elemento","enlace");
   const r=p[modo];let fuera=0;
-  let filas=[...doc.querySelectorAll(r.elemento)].map(e=>{
-    const enlace=leer(e,r.enlace,base)[0],titulo=leer(e,r.titulo||"",base)[0];
+  let filas=[...doc.querySelectorAll(r.elemento)].flatMap(e=>op?[...e.querySelectorAll(op.elemento)].map((o,i)=>[e,o,leer(o,op.nombre||"",base)[0]||`Opción ${i+1}`]):[[e,e]]).map(([e,o,version])=>{
+    const enlace=leer(o,op?op.enlace:r.enlace,base)[0],titulo=leer(e,r.titulo||"",base)[0];
     if(!enlace||!titulo)return null;
     if(new URL(enlace).host!==new URL(base).host){fuera++;return null}
     const extra=modo==="lista"?r.portada&&leer(e,r.portada,base)[0]:r.fecha&&leer(e,r.fecha,base)[0];
-    return {titulo,enlace,extra};
+    return {titulo:version?`${titulo} (${version})`:titulo,enlace,extra};
   }).filter(Boolean);
   filas=quitarRep(filas,x=>x.enlace);
   if(modo==="capitulos"&&r.recientesPrimero===false)filas.reverse();
   let nota=fuera?` Descartados por ser de otro dominio: ${fuera}.`:"";
   if(modo==="lista"&&r.siguiente)nota+=doc.querySelector(r.siguiente)?" Hay página siguiente.":" No hay página siguiente.";
-  return {n:modo==="lista"?"obras":"capítulos",nota,filas:filas.map(f=>[f.titulo,f.enlace,f.extra].filter(Boolean).join(" · "))};
+  return {n:modo==="lista"?"obras":op?"enlaces de capítulos":"capítulos",nota,filas:filas.map(f=>[f.titulo,f.enlace,f.extra].filter(Boolean).join(" · "))};
 }
 function pintar(){
   const b=document.createElement("strong"),ol=document.createElement("ol");let extra="";

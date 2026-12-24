@@ -1,4 +1,4 @@
-import { PASOS, parsear, baseDe, extraer, proponer, adivinar, validar, exportar, clave } from "./nucleo.js";
+import { PASOS, parsear, baseDe, extraer, proponer, adivinar, adivinarOpcion, validar, exportar, clave } from "./nucleo.js";
 
 const $ = (id) => document.getElementById(id);
 function el(etiqueta, props = {}, ...hijos) {
@@ -14,15 +14,38 @@ const CAMPOS = {
   capitulos: [["elemento", "Cada capítulo"], ["titulo", "Título"], ["enlace", "Enlace"], ["fecha", "Fecha (opcional)"]],
   paginas: [["imagen", "Imágenes del capítulo"]],
 };
+const OPCIONES = [["opciones.elemento", "Cada enlace del capítulo"], ["opciones.nombre", "Nombre de la versión"], ["opciones.enlace", "Dirección para leer"]];
+// Qué es cada paso y cada campo: qué señalar, cómo reconocer que quedó bien y qué hacer si no.
+const INTRO = {
+  lista: ["Aquí le dices a Tomo qué obras hay en la web.", "Busca una página que las muestre todas, como «Catálogo», «Series» o «Biblioteca». Evita la portada si solo enseña novedades.", "Quedó bien si el número de abajo coincide con las obras que ves y el celular muestra cada título con su portada."],
+  capitulos: ["Aquí le dices qué capítulos tiene una obra.", "Entra en una obra que tenga varios capítulos y carga esa página. Las reglas servirán para todas las demás obras.", "Quedó bien si salen todos los capítulos, sin menús ni «Leer más» entre ellos, y el más reciente está arriba en el celular."],
+  paginas: ["Aquí le dices qué imágenes forman un capítulo.", "Abre un capítulo y carga la página donde se lee. Si la web deja elegir, usa el modo «todas las páginas» o «cascada»: Tomo lee solo las imágenes de esa página.", "Quedó bien si el número coincide con las páginas del capítulo y en el celular no aparecen logos ni anuncios."],
+};
+const AYUDA = {
+  "lista.elemento": ["Es el bloque que envuelve una obra completa: su portada, su título y su enlace.", "Haz clic en el título de una obra. Todas deben quedar rodeadas por una línea punteada, cada una en su propio recuadro.", "Si un recuadro abarca varias obras o deja fuera la portada, prueba las opciones que salen debajo."],
+  "lista.titulo": ["El nombre de la obra.", "Haz clic en el nombre dentro de un recuadro.", "Vacío significa «todo el texto del bloque». Si el nombre sale mezclado con la fecha o el género, señala solo el nombre."],
+  "lista.portada": ["La imagen de la obra. Es opcional.", "Haz clic en la portada. La regla termina en @src, @data-src o @style.", "Si sale gris o repetida, la web carga la imagen real después: cambia @src por @data-src."],
+  "lista.enlace": ["La dirección de la página de la obra.", "Haz clic en el título o en el botón que la abre. La regla termina en @href.", "Debe llevar a la obra, no al último capítulo ni a una categoría."],
+  "lista.siguiente": ["Algo que solo existe cuando hay más páginas de la lista.", "Haz clic en «Siguiente» o en la flecha. Usa también {pagina} en la ruta: /obras?p={pagina}.", "Déjalo vacío si todas las obras salen en una sola página. No señales un botón que también está en la última."],
+  "capitulos.elemento": ["Es el bloque que envuelve un capítulo, con todos sus enlaces si tiene varios.", "Haz clic en el nombre de un capítulo, no en sus botones de leer.", "Si cada botón queda en su propio recuadro, elige debajo una opción más grande."],
+  "capitulos.titulo": ["El nombre o número del capítulo.", "Haz clic en «Capítulo 1» o en el texto equivalente.", "Si incluye la fecha u otros datos, señala solo el nombre."],
+  "capitulos.enlace": ["La dirección donde se lee el capítulo.", "Haz clic en el enlace que lo abre. La regla termina en @href.", "Si hay varios enlaces por capítulo, marca la casilla de abajo en lugar de usar este campo."],
+  "capitulos.fecha": ["Cuándo se publicó. Es opcional.", "Haz clic en la fecha. Puede tener texto alrededor, como «Publicado en 2026-03-14».", "El formato debe coincidir: 2026-03-14 es yyyy-MM-dd y 14/03/2026 es dd/MM/yyyy. Fechas como «hace 2 días» no se pueden leer: déjalo vacío."],
+  "capitulos.opciones.elemento": ["Cada uno de los enlaces para leer un mismo capítulo: versiones, idiomas, calidades o servidores.", "Busca un capítulo que tenga dos o más y haz clic en uno de ellos.", "Cada enlace debe quedar marcado por separado, no el grupo entero."],
+  "capitulos.opciones.nombre": ["El texto que distingue esa versión, como «Color» o «Español». Tomo lo muestra junto al capítulo.", "Haz clic en ese texto.", "Vacío usa todo el texto del enlace. Si no hay texto, Tomo escribe «Opción 1», «Opción 2»…"],
+  "capitulos.opciones.enlace": ["La dirección de esa versión.", "Haz clic en su botón o enlace. Si el propio bloque es el enlace, la regla es @href.", "Tomo descarta los enlaces que llevan a otra web."],
+  "paginas.imagen": ["Todas las páginas del capítulo, en orden.", "Haz clic en cualquiera de ellas: deben marcarse todas.", "Si también se marca un logo o un anuncio, elige debajo una opción con menos imágenes. Si salen vacías, prueba @data-src."],
+  detalle: ["Un dato de la página de la obra. Es opcional.", "Haz clic en él, en la parte de arriba de la página.", "Si lo dejas vacío, Tomo usa lo que ya sabe por la lista."],
+};
 const DETALLE = [["detalle.titulo", "Título de la obra"], ["detalle.autor", "Autor"], ["detalle.descripcion", "Descripción"], ["detalle.portada", "Portada"], ["detalle.generos", "Géneros"]];
 const vacio = () => ({
   paso: "lista", campo: "elemento",
-  plugin: { nombre: "", url: "", idioma: "es", lista: { ruta: "", elemento: "", titulo: "", portada: "", enlace: "", siguiente: "" }, busqueda: { ruta: "" }, detalle: { titulo: "", autor: "", descripcion: "", portada: "", generos: "" }, capitulos: { elemento: "", titulo: "", enlace: "", fecha: "", formatoFecha: "yyyy-MM-dd", recientesPrimero: true }, paginas: { imagen: "" } },
+  plugin: { nombre: "", url: "", idioma: "es", lista: { ruta: "", elemento: "", titulo: "", portada: "", enlace: "", siguiente: "" }, busqueda: { ruta: "" }, detalle: { titulo: "", autor: "", descripcion: "", portada: "", generos: "" }, capitulos: { elemento: "", titulo: "", enlace: "", fecha: "", formatoFecha: "yyyy-MM-dd", recientesPrimero: true, opciones: { elemento: "", enlace: "", nombre: "" } }, paginas: { imagen: "" } },
   paginas: { lista: { dir: "", html: "" }, capitulos: { dir: "", html: "" }, paginas: { dir: "", html: "" } },
 });
 const LLAVE = "taller-tomo";
 let S = vacio(), otros = [], movil = "lista", docs = {}, cargaMarco = 0;
-try { const g = JSON.parse(localStorage.getItem(LLAVE)); if (g?.plugin?.lista && g.paginas?.lista) S = g; } catch {}
+try { const g = JSON.parse(localStorage.getItem(LLAVE)); if (g?.plugin?.lista && g.paginas?.lista) { S = g; S.plugin.capitulos.opciones ??= vacio().plugin.capitulos.opciones; } } catch {}
 function guardar() {
   try { localStorage.setItem(LLAVE, JSON.stringify(S)); }
   catch { try { localStorage.setItem(LLAVE, JSON.stringify({ ...S, paginas: vacio().paginas })); } catch {} }
@@ -37,8 +60,15 @@ function resultado(paso) {
   try { return extraer(paso, { ...S.plugin, url: new URL(S.plugin.url).origin }, docDe(paso), dirDe(paso)); }
   catch (e) { return { items: [], fuera: 0, error: e.name === "SyntaxError" ? "Un selector no es válido." : "Escribe la dirección completa de la página." }; }
 }
-const valor = (campo, paso = S.paso) => (campo.startsWith("detalle.") ? S.plugin.detalle[campo.slice(8)] : S.plugin[paso][campo]) || "";
-function poner(campo, v) { if (campo.startsWith("detalle.")) S.plugin.detalle[campo.slice(8)] = v; else S.plugin[S.paso][campo] = v; }
+/** Objeto y clave donde vive un campo: «titulo», «detalle.autor» u «opciones.enlace». */
+function lugar(campo) {
+  const [a, b] = campo.split(".");
+  return !b ? [S.plugin[S.paso], a] : a === "detalle" ? [S.plugin.detalle, b] : [S.plugin.capitulos.opciones, b];
+}
+const valor = (campo) => { const [o, k] = lugar(campo); return o[k] || ""; };
+const poner = (campo, v) => { const [o, k] = lugar(campo); o[k] = v; };
+let varios = null; // Casilla «varios enlaces»; null = según las reglas.
+const conOpciones = () => varios ?? !!S.plugin.capitulos.opciones.elemento;
 
 // --- Pasos ---
 function pintarPasos() {
@@ -47,7 +77,7 @@ function pintarPasos() {
     aria: p === S.paso ? { "aria-current": "step" } : {}, onclick: () => ir(p),
   })));
 }
-function ir(p) { S.paso = p; S.campo = p === "paginas" ? "imagen" : "elemento"; otros = []; if (p !== "final") movil = p; guardar(); pintar(); }
+function ir(p) { varios = null; S.paso = p; S.campo = p === "paginas" ? "imagen" : "elemento"; otros = []; if (p !== "final") movil = p; guardar(); pintar(); }
 
 // --- Panel de reglas ---
 function entrada(texto, v, alCambiar, props = {}) {
@@ -58,10 +88,19 @@ function regla([campo, texto]) {
   return el("div", { className: "regla" + (S.campo === campo ? " activa" : "") },
     el("label", { htmlFor: id, textContent: texto }),
     el("input", { type: "text", id, value: valor(campo), spellcheck: false, autocapitalize: "off", oninput: (e) => { poner(campo, e.target.value); refrescar(); } }),
-    el("button", { type: "button", textContent: "Señalar", aria: { "aria-pressed": S.campo === campo, "aria-label": `Señalar: ${texto}` }, disabled: !S.paginas[S.paso].html, onclick: () => { S.campo = campo; otros = []; pintarPanel(); ayuda(); } }));
+    el("button", { type: "button", textContent: "Señalar", aria: { "aria-pressed": S.campo === campo, "aria-label": `Señalar: ${texto}` }, disabled: !S.paginas[S.paso].html, onclick: () => { S.campo = campo; otros = []; pintarPanel(); ayuda(); } }),
+    S.campo === campo && explicar(campo));
+}
+function explicar(campo) {
+  const [que, como, ojo] = AYUDA[campo.startsWith("detalle.") ? "detalle" : `${S.paso}.${campo}`];
+  return el("div", { className: "explica" }, el("p", { textContent: que }), el("p", {}, el("strong", { textContent: "Cómo: " }), como), el("p", {}, el("strong", { textContent: "Ojo: " }), ojo));
 }
 function cambiarDir(v) {
+  const origen = (d) => { try { return new URL(d).origin; } catch { return ""; } };
+  const antes = origen(S.paginas[S.paso].dir), ahora = origen(v.trim());
   S.paginas[S.paso].dir = v.trim();
+  // Se puede empezar por cualquier paso: la primera dirección escrita define la web.
+  if (ahora && (!S.plugin.url || (!S.paginas.lista.dir && S.plugin.url === antes))) S.plugin.url = ahora;
   try {
     const u = new URL(v.trim());
     if (S.paso === "lista") { S.plugin.url = u.origin; S.plugin.lista.ruta = u.pathname + u.search; const r = $("ruta"); if (r) r.value = S.plugin.lista.ruta; }
@@ -77,10 +116,18 @@ function pintarPanel() {
       entrada("Búsqueda (opcional)", P.busqueda.ruta, (v) => { P.busqueda.ruta = v.trim(); }, { placeholder: "/buscar?q={texto}" }),
       el("p", { className: "nota", textContent: "Sin búsqueda, Tomo filtra la lista por título." }));
   } else {
-    partes.push(el("h2", { textContent: NOMBRES[p] }), entrada("Dirección de esta página", S.paginas[p].dir, cambiarDir, { id: "dir", type: "url", placeholder: "https://…" }));
+    const [que, donde, bien] = INTRO[p];
+    partes.push(el("h2", { textContent: NOMBRES[p] }), el("p", { textContent: que }), el("p", {}, el("strong", { textContent: "Qué página usar: " }), donde), el("p", {}, el("strong", { textContent: "Cómo saber si quedó bien: " }), bien), entrada("Dirección de esta página", S.paginas[p].dir, cambiarDir, { id: "dir", type: "url", placeholder: "https://…" }));
     if (p === "lista") partes.push(entrada("Ruta de la lista", P.lista.ruta, (v) => { P.lista.ruta = v.trim(); }, { id: "ruta", placeholder: "/obras?p={pagina}" }), el("p", { className: "nota", textContent: "Si la lista tiene varias páginas, cambia el número por {pagina}." }));
-    CAMPOS[p].forEach((c, i) => { partes.push(regla(c)); if (c[0] === S.campo) partes.push(chips()); });
+    CAMPOS[p].forEach((c) => { if (p === "capitulos" && c[0] === "enlace" && conOpciones()) return; partes.push(regla(c)); if (c[0] === S.campo) partes.push(chips()); });
     if (p === "capitulos") {
+      partes.push(el("label", { className: "ch" }, el("input", { type: "checkbox", id: "varios", checked: conOpciones(), onchange: (e) => {
+        varios = e.target.checked;
+        if (!varios) P.capitulos.opciones = vacio().plugin.capitulos.opciones;
+        S.campo = varios ? "opciones.elemento" : "enlace"; otros = [];
+        pintarPanel(); ayuda(); refrescar();
+      } }), "Cada capítulo tiene varios enlaces para leer"));
+      if (conOpciones()) OPCIONES.forEach((c) => partes.push(regla(c), c[0] === S.campo && chips()));
       partes.push(el("label", { className: "ch" }, el("input", { type: "checkbox", id: "recientes", checked: P.capitulos.recientesPrimero !== false, onchange: (e) => { P.capitulos.recientesPrimero = e.target.checked; refrescar(); } }), "La web muestra primero el más reciente"),
         entrada("Formato de la fecha", P.capitulos.formatoFecha || "", (v) => { P.capitulos.formatoFecha = v.trim(); }, { placeholder: "yyyy-MM-dd" }),
         el("details", { open: S.campo.startsWith("detalle.") || DETALLE.some(([c]) => valor(c)) }, el("summary", { textContent: "Ficha de la obra (opcional)" }), DETALLE.flatMap((c) => [regla(c), c[0] === S.campo && chips()])));
@@ -97,7 +144,8 @@ function chips() {
 function pintarResumen() {
   const c = $("resumen"); if (!c) return;
   const r = resultado(S.paso), n = r?.items.length, que = { lista: ["obra", "obras"], capitulos: ["capítulo", "capítulos"], paginas: ["imagen", "imágenes"] }[S.paso];
-  let t = !r ? "Carga la página para empezar." : r.error || (n ? `Encontró ${n} ${que[n === 1 ? 0 : 1]}.` : "Aún no encuentra nada: señala un elemento en la página.");
+  const caps = r?.capitulos;
+  let t = !r ? "Carga la página para empezar." : r.error || (n ? caps && caps < n ? `Encontró ${caps} ${que[caps === 1 ? 0 : 1]} con ${n} enlaces en total.` : `Encontró ${n} ${que[n === 1 ? 0 : 1]}.` : "Aún no encuentra nada: señala un elemento en la página.");
   if (r?.fuera) t += ` Descartó ${r.fuera} por llevar a otro dominio.`;
   if (r?.siguiente != null) t += r.siguiente ? " Hay página siguiente." : " No hay página siguiente.";
   c.textContent = t;
@@ -150,6 +198,8 @@ function prepararMarco(d) {
 }
 function aplicar(campo, r, d = $("marco").contentDocument) {
   poner(campo, r);
+  if (campo === "opciones.elemento") Object.assign(S.plugin.capitulos.opciones, adivinarOpcion(S.plugin.capitulos.elemento, r, d));
+  if (campo === "elemento") varios = null;
   if (campo === "elemento") for (const [k, v] of Object.entries(adivinar(S.paso, r, d))) S.plugin[S.paso][k] = v;
   if (S.paso !== "paginas") movil = S.paso;
   pintarPanel(); refrescar();
@@ -161,13 +211,18 @@ function marcar() {
   const sel = (v) => v.replace(/@[^@]*$/, "").trim(), bloque = S.plugin[S.paso].elemento;
   if (bloque) poner1("bloque", d, bloque);
   const v = sel(valor(S.campo));
+  if (S.campo.startsWith("opciones.") && bloque) {
+    const op = S.plugin.capitulos.opciones.elemento;
+    if (op) try { d.querySelectorAll(bloque).forEach((b) => b.querySelectorAll(op).forEach((o) => (v && S.campo !== "opciones.elemento" ? o.querySelector(v) || o : o).setAttribute("data-tomo", "campo"))); } catch {}
+    return;
+  }
   if (!v || S.campo === "elemento") return;
   if (S.campo.startsWith("detalle.") || S.campo === "siguiente" || S.paso === "paginas" || !bloque) poner1("campo", d, v);
   else try { d.querySelectorAll(bloque).forEach((b) => b.querySelector(v)?.setAttribute("data-tomo", "campo")); } catch {}
 }
 function ayuda() {
-  const t = [...(CAMPOS[S.paso] || []), ...DETALLE].find(([c]) => c === S.campo)?.[1];
-  $("ayuda").textContent = S.campo === "elemento" ? "Haz clic en el título de cualquiera de ellos" : `Haz clic en: ${t?.replace(" (opcional)", "")}`;
+  const t = [...(CAMPOS[S.paso] || []), ...OPCIONES, ...DETALLE].find(([c]) => c === S.campo)?.[1];
+  $("ayuda").textContent = S.campo === "elemento" ? S.paso === "lista" ? "Haz clic en el título de cualquier obra" : "Haz clic en el nombre de cualquier capítulo" : `Haz clic en: ${t?.replace(" (opcional)", "")}`;
   marcar();
 }
 function usar(html) {
@@ -188,7 +243,7 @@ function pintarFinal() {
     caja.append(el("div", { className: "fila" },
       el("button", { type: "button", id: "descargar", className: "fuerte", textContent: "Descargar plugin", onclick: () => { const a = el("a", { href: URL.createObjectURL(new Blob([json], { type: "application/json" })), download: `${clave(S.plugin.nombre)}.json` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); } }),
       el("button", { type: "button", textContent: "Copiar", onclick: async () => { try { await navigator.clipboard.writeText(json); avisar("Copiado. Pégalo en Tomo."); } catch { avisar("No se pudo copiar: selecciona el texto."); } } })),
-      el("p", { textContent: "En Tomo: Más → Ajustes → Explorar → Plugins → Importar, y elige el archivo descargado. Si lo copiaste, usa Agregar y pégalo. Después toca Probar." }), el("pre", { id: "json", tabIndex: 0, textContent: json }));
+      el("p", { textContent: "Antes de descargarlo, revisa en el celular simulado una obra, sus capítulos y sus páginas. Si puedes, carga en los pasos 2 y 3 otra obra distinta: si también funciona, las reglas son buenas." }), el("p", { textContent: "En Tomo: Más → Ajustes → Explorar → Plugins → Importar, y elige el archivo descargado. Si lo copiaste, usa Agregar y pégalo. Después toca Probar." }), el("pre", { id: "json", tabIndex: 0, textContent: json }));
   }
   $("pagina").append(caja);
 }
@@ -200,7 +255,7 @@ function pintarMovil() {
   const nada = (t) => el("p", { className: "nota", textContent: t });
   let c;
   if (movil === "lista") c = [el("h3", { textContent: S.plugin.nombre || "Tu plugin" }), r?.items.length ? el("div", { className: "rejilla" }, r.items.slice(0, 60).map((o) => el("button", { type: "button", className: "obra", onclick: () => { movil = "capitulos"; pintarMovil(); } }, el("div", { className: "tapa" }, o.extra && imagen(o.extra)), o.titulo))) : nada("Aquí saldrán las obras.")];
-  else if (movil === "capitulos") c = [volver("lista", "Obras"), el("h3", { textContent: r?.detalle?.titulo || "Una obra" }), ...["autor", "generos", "descripcion"].map((k) => r?.detalle?.[k] && nada(r.detalle[k])), ...(r?.items.length ? r.items.slice(0, 100).map((o) => el("button", { type: "button", className: "cap", onclick: () => { movil = "paginas"; pintarMovil(); } }, o.titulo, o.extra && el("small", { textContent: o.extra }))) : [nada("Aquí saldrán los capítulos.")])];
+  else if (movil === "capitulos") c = [volver("lista", "Obras"), el("h3", { textContent: r?.detalle?.titulo || "Una obra" }), ...["autor", "generos", "descripcion"].map((k) => r?.detalle?.[k] && nada(r.detalle[k])), ...(r?.items.length ? r.items.slice(0, 100).map((o) => el("button", { type: "button", className: "cap", onclick: () => { movil = "paginas"; pintarMovil(); } }, o.titulo, (o.extra || o.version) && el("small", { textContent: [o.extra, o.version].filter(Boolean).join(" · ") }))) : [nada("Aquí saldrán los capítulos.")])];
   else c = [volver("capitulos", "Capítulos"), ...(r?.items.length ? r.items.slice(0, 40).map((s) => imagen(s, "hoja")) : [nada("Aquí saldrán las páginas del capítulo.")])];
   $("movil").replaceChildren(...c.filter(Boolean));
 }
@@ -229,6 +284,7 @@ $("archivo-plugin").onchange = async (e) => {
     if (!seguro()) return;
     const n = vacio();
     for (const [k, v] of Object.entries(j)) if (k in n.plugin) n.plugin[k] = v && typeof v === "object" ? { ...n.plugin[k], ...v } : v;
+    n.plugin.capitulos.opciones = { ...vacio().plugin.capitulos.opciones, ...j.capitulos.opciones };
     S = n; docs = {}; ir("lista"); avisar("Plugin abierto. Carga sus páginas para probarlo.");
   } catch { avisar("Ese archivo no es un plugin de Tomo."); }
 };
@@ -239,7 +295,7 @@ $("ejemplo").onclick = async () => {
     const archivos = { lista: "obras.html", capitulos: "faro.html", paginas: "faro-1.html" };
     for (const p of PASOS) { const r = await fetch(dir(archivos[p])); if (!r.ok) throw 0; n.paginas[p] = { dir: dir(archivos[p]), html: await r.text() }; }
     const u = new URL(dir("obras.html"));
-    n.plugin = { ...n.plugin, nombre: "Faro de Papel", url: u.origin, lista: { ruta: u.pathname, elemento: "article.obra", titulo: "h3", portada: "img@src", enlace: "a@href", siguiente: "" }, detalle: { ...n.plugin.detalle, titulo: "h1", descripcion: ".resumen" }, capitulos: { ...n.plugin.capitulos, elemento: "li.cap", titulo: "a", enlace: "a@href", fecha: "time", recientesPrimero: false }, paginas: { imagen: ".lector img@src" } };
+    n.plugin = { ...n.plugin, nombre: "Faro de Papel", url: u.origin, lista: { ruta: u.pathname, elemento: "article.obra", titulo: "h3", portada: "img@src", enlace: "a@href", siguiente: "" }, detalle: { ...n.plugin.detalle, titulo: "h1", descripcion: ".resumen" }, capitulos: { ...n.plugin.capitulos, elemento: "li.cap", titulo: "span.nombre", fecha: "time", recientesPrimero: false, opciones: { elemento: "a.opcion", enlace: "@href", nombre: "" } }, paginas: { imagen: ".lector img@src" } };
     S = n; docs = {}; ir("lista");
   } catch { avisar("No se pudo cargar el ejemplo."); }
 };

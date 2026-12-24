@@ -18,6 +18,29 @@ export function leer(el, regla, base) {
   }).filter(Boolean);
 }
 
+/** Un grupo por capítulo, con todos sus enlaces; Tomo muestra cada uno como una versión. */
+function capitulosDe(doc, r, base, url) {
+  const host = new URL(url).host, o = r.opciones?.elemento ? r.opciones : null, vistos = new Set();
+  let fuera = 0;
+  const grupos = [];
+  if (r.elemento && (o ? o.enlace : r.enlace)) for (const e of doc.querySelectorAll(r.elemento)) {
+    const titulo = leer(e, r.titulo, base)[0];
+    if (!titulo) continue;
+    const extra = r.fecha ? leer(e, r.fecha, base)[0] : undefined;
+    const enlaces = o ? [...e.querySelectorAll(o.elemento)].map((x, i) => ({ enlace: leer(x, o.enlace, base)[0], version: leer(x, o.nombre, base)[0] || `Opción ${i + 1}` })) : [{ enlace: leer(e, r.enlace, base)[0] }];
+    const g = enlaces.filter(({ enlace }) => {
+      if (!enlace) return false;
+      const u = new URL(enlace);
+      if (u.host !== host) { fuera++; return false; }
+      if (vistos.has(u.pathname + u.search)) return false;
+      return vistos.add(u.pathname + u.search);
+    }).map((x) => ({ titulo, extra, ...x }));
+    if (g.length) grupos.push(g);
+  }
+  if (r.recientesPrimero === false) grupos.reverse();
+  return { items: grupos.flat(), capitulos: grupos.length, fuera };
+}
+
 function filas(doc, r, extra, base, url) {
   const host = new URL(url).host, vistos = new Set();
   let fuera = 0;
@@ -37,10 +60,9 @@ function filas(doc, r, extra, base, url) {
 export function extraer(paso, plugin, doc, dir) {
   const base = baseDe(doc, dir), r = plugin[paso];
   if (paso === "paginas") return { items: r.imagen ? [...new Set(leer(doc.documentElement, r.imagen, base))] : [], fuera: 0 };
-  const res = filas(doc, r, paso === "lista" ? r.portada : r.fecha, base, plugin.url);
+  const res = paso === "lista" ? filas(doc, r, r.portada, base, plugin.url) : capitulosDe(doc, r, base, plugin.url);
   if (paso === "lista") res.siguiente = r.siguiente ? !!doc.querySelector(r.siguiente) : null;
   else {
-    if (r.recientesPrimero === false) res.items.reverse();
     res.detalle = Object.fromEntries(Object.entries(plugin.detalle || {}).filter(([, v]) => v)
       .map(([k, v]) => [k, k === "generos" ? leer(doc.documentElement, v, base).join(", ") : leer(doc.documentElement, v, base)[0]]));
   }
@@ -70,7 +92,8 @@ function corto(e, raiz) {
 /** Bloques que se repiten alrededor de [e], del más pequeño al más grande. */
 export function bloques(e, doc) {
   const res = [];
-  for (let x = e; x && x.localName !== "body" && x.localName !== "html"; x = x.parentElement) {
+  let lista = false;
+  for (let x = e; x && x !== doc && x.localName !== "body" && x.localName !== "html"; x = x.parentElement) {
     if (!x.matches("a[href]") && !x.querySelector("a[href]")) continue;
     let s = firmas(x).sort((a, b) => contar(doc, b) - contar(doc, a)).find((f) => f.includes(".") && contar(doc, f) > 1);
     if (!s) {
@@ -81,16 +104,16 @@ export function bloques(e, doc) {
     // Si ya abarca varios de los bloques pequeños con enlaces distintos, es la lista y no un elemento.
     if (res.length) {
       const dentro = [...x.querySelectorAll(res[0].s)].map((b) => (b.matches("a[href]") ? b : b.querySelector("a[href]"))?.getAttribute("href"));
-      if (new Set(dentro).size > 1) break;
+      if (new Set(dentro).size > 1) lista = true;
     }
-    if (n > 1 && !res.some((r) => r.s === s)) res.push({ s, n });
+    if (n > 1 && !res.some((r) => r.s === s)) res.push({ s, n, lista });
   }
   return res;
 }
 export function mejorBloque(lista) {
   // El más grande que se repite tanto como el más pequeño: envuelve la obra entera.
   const n = lista[0]?.n;
-  return lista.filter((b) => b.n >= n * 0.9).at(-1)?.s;
+  return lista.filter((b) => !b.lista && b.n >= n * 0.9).at(-1)?.s;
 }
 
 const atrImagen = (i) => (i.getAttribute("data-src") ? "data-src" : "src");
@@ -110,8 +133,18 @@ export function proponer(paso, campo, e, doc, plugin) {
     return { regla: `${s}@${at}`, otros: op.filter((o, i) => op.findIndex((x) => x.s === o.s) === i).map((o) => ({ s: `${o.s}@${at}`, n: o.n })) };
   }
   let raiz = doc;
+  if (campo.startsWith("opciones.")) {
+    const r = plugin.capitulos, cap = r.elemento && e.closest(r.elemento);
+    if (!cap) return { error: "Pulsa dentro de uno de los capítulos marcados." };
+    if (campo === "opciones.elemento") {
+      const b = bloques(e, cap), s = mejorBloque(b);
+      return s ? { regla: s, otros: b } : { error: "Busca un capítulo que tenga varios enlaces y pulsa uno de ellos." };
+    }
+    raiz = r.opciones?.elemento && e.closest(r.opciones.elemento);
+    if (!raiz) return { error: "Primero señala cada enlace del capítulo." };
+  }
   const detalle = campo.startsWith("detalle.");
-  if (!detalle && campo !== "siguiente") {
+  if (raiz === doc && !detalle && campo !== "siguiente") {
     const sel = plugin[paso].elemento;
     if (!sel) return { error: "Primero señala el bloque completo." };
     raiz = e.closest(sel);
@@ -136,12 +169,31 @@ export function proponer(paso, campo, e, doc, plugin) {
   return { regla: ruta(e) };
 }
 
+/** Nombre y dirección de cada opción, según el primer capítulo que tenga varias. */
+export function adivinarOpcion(selCap, selOp, doc) {
+  const o = [...doc.querySelectorAll(selCap)].map((c) => c.querySelector(selOp)).find(Boolean);
+  if (!o) return {};
+  const a = o.matches("a[href]") ? o : o.querySelector("a[href]");
+  const n = o === a ? o : [...o.querySelectorAll("[class*=nombre],[class*=name],span,b,strong,a")].find((x) => x.textContent.trim()) || o;
+  return { enlace: a ? `${a === o ? "" : corto(a, o)}@href` : "", nombre: n === o ? "" : corto(n, o) };
+}
+/** Bloque de enlaces repetido dentro de un capítulo, si lo hay. */
+function buscarOpciones(sel, doc) {
+  for (const c of doc.querySelectorAll(sel)) {
+    const as = [...c.querySelectorAll("a[href]")];
+    if (new Set(as.map((a) => a.getAttribute("href"))).size < 2) continue;
+    const s = mejorBloque(bloques(as.at(-1), c));
+    if (s) return { elemento: s, ...adivinarOpcion(sel, s, doc) };
+  }
+  return null;
+}
+
 /** Rellena título, portada, enlace y fecha según el primer bloque. */
 export function adivinar(paso, sel, doc) {
   const b = doc.querySelector(sel), r = {};
   if (!b) return r;
   const a = b.matches("a[href]") ? b : b.querySelector("a[href]");
-  const t = [...b.querySelectorAll("h1,h2,h3,h4,h5,h6,[class*=tit],[class*=name],figcaption a,a")].find((x) => x.textContent.trim());
+  const t = [...b.querySelectorAll("h1,h2,h3,h4,h5,h6,[class*=tit],[class*=nombre],[class*=name],figcaption a,a")].find((x) => x.textContent.trim());
   if (a) r.enlace = `${a === b ? "" : corto(a, b)}@href`;
   r.titulo = t ? corto(t, b) : "";
   if (paso === "lista") {
@@ -150,6 +202,8 @@ export function adivinar(paso, sel, doc) {
   } else {
     const f = b.querySelector("time,[class*=date],[class*=fecha]");
     r.fecha = f ? corto(f, b) : "";
+    r.opciones = buscarOpciones(sel, doc) || { elemento: "", enlace: "", nombre: "" };
+    if (r.opciones.elemento) r.enlace = "";
     // Orden de la web, según el último número de los títulos («Capítulo 12»).
     const todos = [...doc.querySelectorAll(sel)], num = (x) => Number(leer(x, r.titulo, "https://x/")[0]?.match(/\d+(?:\.\d+)?/g)?.at(-1) ?? NaN);
     const uno = num(todos[0]), ultimo = num(todos.at(-1));
@@ -168,9 +222,10 @@ export function validar(p) {
   if (!p.lista.ruta?.startsWith("/")) f.push("La ruta de la lista debe empezar por /.");
   if (p.busqueda?.ruta && !(p.busqueda.ruta.startsWith("/") && p.busqueda.ruta.includes("{texto}"))) f.push("La ruta de búsqueda debe empezar por / e incluir {texto}.");
   req(p.lista.elemento, "Falta señalar cada obra."); req(p.lista.enlace, "Falta el enlace de cada obra.");
-  req(p.capitulos.elemento, "Falta señalar cada capítulo."); req(p.capitulos.enlace, "Falta el enlace de cada capítulo.");
+  req(p.capitulos.elemento, "Falta señalar cada capítulo."); const o = p.capitulos.opciones;
+  req(o?.elemento ? o.enlace : p.capitulos.enlace, "Falta el enlace de cada capítulo.");
   req(p.paginas.imagen, "Faltan las imágenes del capítulo.");
-  const reglas = [...Object.entries(p.lista).filter(([k]) => k !== "ruta"), ...Object.entries(p.capitulos).filter(([k]) => !["formatoFecha", "recientesPrimero"].includes(k)), ...Object.entries(p.paginas), ...Object.entries(p.detalle || {})];
+  const reglas = [...Object.entries(p.lista).filter(([k]) => k !== "ruta"), ...Object.entries(p.capitulos).filter(([k]) => !["formatoFecha", "recientesPrimero", "opciones"].includes(k)), ...Object.entries(o || {}), ...Object.entries(p.paginas), ...Object.entries(p.detalle || {})];
   for (const [, v] of reglas) { const s = partir(v || "")[0]; if (s) try { document.createDocumentFragment().querySelector(s); } catch { f.push(`El selector «${s}» no es válido.`); } }
   return f;
 }
@@ -180,5 +235,7 @@ export function exportar(p) {
   if (p.busqueda?.ruta) r.busqueda = { ruta: p.busqueda.ruta };
   const d = limpio(p.detalle);
   if (Object.keys(d).length) r.detalle = d;
-  return { ...r, capitulos: limpio(p.capitulos), paginas: { imagen: p.paginas.imagen } };
+  const capitulos = limpio({ ...p.capitulos, opciones: null }), o = p.capitulos.opciones;
+  if (o?.elemento) { delete capitulos.enlace; capitulos.opciones = { elemento: o.elemento, enlace: o.enlace, nombre: o.nombre || "" }; }
+  return { ...r, capitulos, paginas: { imagen: p.paginas.imagen } };
 }

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taller de plugins para Tomo</title>
+<meta name="description" content="Arma plugins para Tomo señalando los títulos, capítulos e imágenes de una web, con vista previa al momento.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<header>
+  <img src="icono.svg" alt="" width="36" height="36"><h1>Taller de plugins</h1>
+  <div class="acciones"><a href="guia.html">Guía</a><button id="abrir">Abrir plugin</button><button id="ejemplo">Ver ejemplo</button><button id="nuevo">Empezar de cero</button></div>
+  <input type="file" id="archivo-plugin" accept=".json,application/json" hidden>
+</header>
+<nav id="pasos" aria-label="Pasos"></nav>
+<main>
+  <section id="panel" aria-label="Reglas"></section>
+  <section id="pagina" aria-label="Página de la web">
+    <div id="cargar">
+      <h2 id="cargar-titulo"></h2>
+      <ol><li>Abre esa página en tu computadora.</li><li>Pulsa <kbd>Ctrl</kbd>+<kbd>U</kbd> (en Mac, <kbd>⌥</kbd>+<kbd>⌘</kbd>+<kbd>U</kbd>) para ver su código fuente.</li><li>Selecciona todo, cópialo y pégalo aquí.</li></ol>
+      <label for="html" class="oculto">Código fuente</label>
+      <textarea id="html" spellcheck="false" placeholder="Pega aquí el código fuente o suelta un archivo .html"></textarea>
+      <div class="fila"><button id="usar" class="fuerte">Usar esta página</button><label class="boton">Elegir archivo<input type="file" id="archivo-html" accept=".html,.htm,text/html" class="oculto"></label></div>
+      <p class="nota">Usa webs tuyas, con licencia libre o cuyo autor lo permita. El código se queda en tu navegador; al mostrar la página, sus imágenes y estilos se piden a la web original.</p>
+    </div>
+    <div id="vista" hidden>
+      <div class="barra"><strong id="ayuda" role="status"></strong><button id="cambiar">Cambiar página</button></div>
+      <iframe id="marco" title="Página cargada" sandbox="allow-same-origin"></iframe>
+    </div>
+  </section>
+  <section id="lado" aria-label="Vista previa en Tomo"><div class="movil"><div class="pantalla" id="movil"></div></div></section>
+</main>
+<div id="aviso" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crear plugins para Tomo</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fffaf0,#102322);--ink:light-dark(#142b2a,#f6eedf);--suave:light-dark(#4d6563,#b3c4bf);--linea:light-dark(#e3d7c0,#2b4644);--campo:light-dark(#f6ecd9,#183231);--verde:#0f5c5a;--coral:#ff6b4a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
+.w{max-width:1040px;margin:auto;padding-inline:max(16px,4vw)}
+header{background:var(--verde);color:#fff6e6}
+header .w{display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:center;padding-block:56px}
+h1,h2,h3{line-height:1.12;margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(34px,5.4vw,54px)}h2{font-size:30px}h3{font-size:20px}
+header p{font-size:19px;margin:16px 0 0}
+header svg{width:100%;height:auto;display:block}
+nav{border-bottom:1px solid var(--linea)}
+nav .w{display:flex;gap:22px;overflow-x:auto;padding-block:14px}
+nav a{white-space:nowrap}a{color:inherit;text-underline-offset:3px}
+section{padding-block:44px 0}section p,section ul{max-width:70ch}
+main{padding-bottom:64px}
+pre,textarea{font:14px/1.55 ui-monospace,Menlo,Consolas,monospace;background:var(--campo);color:inherit;border:1px solid var(--linea);border-radius:12px;padding:14px 16px;margin:14px 0}
+pre{overflow-x:auto}code{font:.88em ui-monospace,Menlo,Consolas,monospace;background:var(--campo);padding:2px 5px;border-radius:5px;overflow-wrap:anywhere}pre code{background:none;padding:0;font-size:1em;overflow-wrap:normal}
+mark{background:var(--coral);color:#2a0d05;border-radius:4px;padding:0 3px}
+.pasos{list-style:none;padding:0;margin:20px 0 0}.pasos>li{border-top:1px solid var(--linea);padding-block:26px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:12px 36px}.pasos p{margin:10px 0 0}.pasos pre{margin:0;align-self:start}
+.t{overflow-x:auto}table{border-collapse:collapse;width:100%;margin-top:16px;font-size:16px}th,td{text-align:left;vertical-align:top;padding:10px 14px 10px 0;border-bottom:1px solid var(--linea)}
+.probador{display:grid;grid-template-columns:1fr 1fr;gap:0 24px;margin-top:18px}
+label{font-weight:600}textarea{width:100%;height:340px;resize:vertical;display:block;font-size:16px;margin-top:6px}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--linea);background:none;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:var(--verde);color:#fff6e6;border-color:var(--verde)}
+.f{display:flex;flex-wrap:wrap;gap:8px}:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+#res{border-top:4px solid var(--coral);background:var(--campo);padding:16px 20px;border-radius:0 0 12px 12px}#res ol{margin:8px 0 0;padding-left:26px;max-width:none}#res li{overflow-wrap:anywhere;margin-bottom:6px}
+details{border-bottom:1px solid var(--linea);padding-block:12px}summary{cursor:pointer;font-weight:600}
+@media(max-width:760px){header .w,.pasos>li,.probador{grid-template-columns:minmax(0,1fr)}header .w{padding-block:36px;gap:24px}textarea{height:260px}}
+</style>
+</head>
+<body>
+<header><div class="w">
+  <div><h1>Crea tus propios plugins para Tomo</h1><p>Un plugin le dice a Tomo en qué parte de una web están las obras, los capítulos y las imágenes. No hay que programar: son reglas en un texto.</p></div>
+  <svg viewBox="0 0 440 270" role="img" aria-label="Una página web cuyos elementos pasan a ser una lista en Tomo">
+    <rect x="6" y="18" width="240" height="210" rx="14" fill="#fff6e6"/><path d="M6 46V32a14 14 0 0 1 14-14h212a14 14 0 0 1 14 14v14z" fill="#f3dfc0"/><g fill="#0f5c5a"><circle cx="24" cy="32" r="4"/><circle cx="38" cy="32" r="4"/><circle cx="52" cy="32" r="4"/></g>
+    <g fill="#8fbdb4"><rect x="26" y="64" width="58" height="76" rx="6"/><rect x="97" y="64" width="58" height="76" rx="6"/><rect x="168" y="64" width="58" height="76" rx="6"/></g><g fill="#0f5c5a"><rect x="26" y="150" width="50" height="8" rx="4"/><rect x="97" y="150" width="42" height="8" rx="4"/><rect x="168" y="150" width="54" height="8" rx="4"/><rect x="26" y="182" width="200" height="7" rx="3" opacity=".3"/><rect x="26" y="200" width="150" height="7" rx="3" opacity=".3"/></g>
+    <rect x="20" y="57" width="70" height="109" rx="9" fill="none" stroke="#ff6b4a" stroke-width="4"/><path d="M92 112C190 250 230 120 296 96" fill="none" stroke="#ff6b4a" stroke-width="4" stroke-linecap="round"/><path d="M284 91l14 4-8 12" fill="none" stroke="#ff6b4a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="304" y="26" width="126" height="232" rx="20" fill="#082f2e"/><rect x="312" y="36" width="110" height="212" rx="12" fill="#fff6e6"/><g fill="#8fbdb4"><rect x="322" y="64" width="34" height="46" rx="4"/><rect x="322" y="122" width="34" height="46" rx="4"/><rect x="322" y="180" width="34" height="46" rx="4"/></g><g fill="#0f5c5a"><rect x="364" y="76" width="46" height="7" rx="3"/><rect x="364" y="134" width="38" height="7" rx="3"/><rect x="364" y="192" width="48" height="7" rx="3"/></g>
+  </svg>
+</div></header>
+<nav aria-label="Secciones"><div class="w"><a href="./"><strong>Abrir el taller</strong></a><a href="#antes">Antes de empezar</a><a href="#pasos">Paso a paso</a><a href="#selectores">Selectores</a><a href="#probador">Probador</a><a href="#campos">Campos</a><a href="#fallos">Si algo falla</a></div></nav>
+<main class="w">
+
+<section id="antes"><h2>Primero, comprueba que la web sirve</h2>
+<ul>
+  <li><strong>Permiso.</strong> Úsalo con webs tuyas, obras de dominio público, con licencia libre o cuyo autor lo permita. Mira sus condiciones y <code>su-web.com/robots.txt</code>: las rutas en <code>Disallow</code> no se deben leer de forma automática.</li>
+  <li><strong>HTML normal.</strong> En la computadora, abre la página y pulsa <em>Ver código fuente</em>. Busca ahí el título de una obra: si no aparece, la web lo carga con JavaScript y Tomo no lo verá.</li>
+  <li><strong>Capítulos en la página de la obra.</strong> Tomo lee la portada y los capítulos de una misma página.</li>
+</ul></section>
+
+<section id="pasos"><h2>Paso a paso</h2>
+<p>El ejemplo es una web inventada, <code>https://farodepapel.example</code>. Lo resaltado en el HTML es lo que usa cada regla.</p>
+<ol class="pasos">
+<li><div><h3>1. Nombre y dirección</h3><p>La dirección va sin ruta. El nombre es el que verás en Explorar.</p></div><pre><code>"nombre": "Faro de Papel",
+"url": "https://farodepapel.example",
+"idioma": "es"</code></pre></li>
+<li><div><h3>2. La lista de obras</h3><p>Abre la página donde salen todas. Haz clic derecho sobre un título y elige <em>Inspeccionar</em>. Busca la etiqueta que envuelve <strong>una obra completa</strong>: ese es el <code>elemento</code>. Los demás selectores buscan dentro de él.</p></div><div><pre><code>&lt;div class="<mark>obra</mark>"&gt;
+  &lt;img <mark>src</mark>="/img/faro.jpg"&gt;
+  &lt;<mark>h3</mark>&gt;El faro dormido&lt;/h3&gt;
+  &lt;a <mark>href</mark>="/obra/faro"&gt;Leer&lt;/a&gt;
+&lt;/div&gt;</code></pre><pre style="margin-top:12px"><code>"lista": {
+  "ruta": "/obras?p={pagina}",
+  "elemento": ".obra",
+  "titulo": "h3",
+  "portada": "img@src",
+  "enlace": "a@href",
+  "siguiente": "a.siguiente"
+}</code></pre></div></li>
+<li><div><h3>3. Los capítulos</h3><p>Entra en una obra e inspecciona un capítulo. Si la web muestra primero el más antiguo, pon <code>recientesPrimero</code> en <code>false</code>.</p></div><div><pre><code>&lt;li class="<mark>cap</mark>"&gt;
+  &lt;a <mark>href</mark>="/leer/faro/1"&gt;Capítulo 1&lt;/a&gt;
+  &lt;<mark>time</mark>&gt;2026-03-14&lt;/time&gt;
+&lt;/li&gt;</code></pre><pre style="margin-top:12px"><code>"capitulos": {
+  "elemento": "li.cap",
+  "titulo": "a",
+  "enlace": "a@href",
+  "fecha": "time",
+  "recientesPrimero": false
+}</code></pre></div></li>
+<li><div><h3>4. Las imágenes</h3><p>Abre un capítulo e inspecciona una página. El selector debe tomar <strong>solo las páginas</strong>, no logos ni anuncios. Si la dirección real está en <code>data-src</code>, usa <code>img@data-src</code>.</p></div><div><pre><code>&lt;div class="<mark>lector</mark>"&gt;
+  &lt;<mark>img src</mark>="/p/faro-1-01.jpg"&gt;
+  &lt;<mark>img src</mark>="/p/faro-1-02.jpg"&gt;
+&lt;/div&gt;</code></pre><pre style="margin-top:12px"><code>"paginas": { "imagen": ".lector img@src" }</code></pre></div></li>
+<li><div><h3>5. La búsqueda (opcional)</h3><p>Busca algo en la web y mira la dirección: cambia tu palabra por <code>{texto}</code>. Los resultados deben tener la misma estructura que la lista. Sin esta regla, Tomo filtra por título.</p></div><pre><code>"busqueda": { "ruta": "/buscar?q={texto}" }</code></pre></li>
+<li><div><h3>6. Pásalo a Tomo</h3><p>Ve a <strong>Más → Ajustes → Explorar → Plugins → Agregar</strong>, pega el texto completo y guarda. Luego toca <strong>Probar</strong>: te dirá cuántas obras, capítulos y páginas encontró, o qué parte revisar.</p></div><p style="margin:0">También puedes pegar la dirección <code>https://…</code> donde tengas publicado el archivo.</p></li>
+</ol></section>
+
+<section id="selectores"><h2>Los selectores que más usarás</h2>
+<div class="t"><table><thead><tr><th>Escribes</th><th>Encuentra</th></tr></thead><tbody>
+<tr><td><code>h3</code></td><td>El texto de la etiqueta <code>&lt;h3&gt;</code></td></tr>
+<tr><td><code>.obra</code></td><td>Lo que tenga <code>class="obra"</code></td></tr>
+<tr><td><code>#lista</code></td><td>Lo que tenga <code>id="lista"</code></td></tr>
+<tr><td><code>.lector img</code></td><td>Las imágenes que estén dentro de <code>.lector</code></td></tr>
+<tr><td><code>a@href</code></td><td>La dirección del enlace, en vez de su texto</td></tr>
+<tr><td><code>@href</code></td><td>La dirección, cuando el propio <code>elemento</code> es el enlace</td></tr>
+<tr><td><code>div@style</code></td><td>La imagen de un fondo <code>background: url(…)</code></td></tr>
+<tr><td><code>img[src*='/paginas/']</code></td><td>Imágenes cuya dirección contiene <code>/paginas/</code></td></tr>
+<tr><td><code>img:not(.logo)</code></td><td>Imágenes, salvo las que tengan la clase <code>logo</code></td></tr>
+<tr><td><code>.a img, .b img@src</code></td><td>Cualquiera de las dos opciones; el <code>@</code> va una vez, al final</td></tr>
+</tbody></table></div>
+<p>Dentro del JSON usa comillas simples en los selectores, como en <code>[src*='/paginas/']</code>. Prefiere clases con sentido (<code>.capitulo</code>) a las que parecen al azar (<code>.x7f3a</code>), porque esas cambian a menudo.</p></section>
+
+<section id="probador"><h2>Probador</h2>
+<p>Elige qué parte probar, pega el código fuente de esa página y ajusta las reglas. El resultado cambia mientras escribes. Todo ocurre en tu navegador: no se envía nada.</p>
+<div class="f" id="modos" role="group" aria-label="Parte que se prueba"><button data-m="lista" aria-pressed="true">Lista de obras</button><button data-m="capitulos" aria-pressed="false">Capítulos</button><button data-m="paginas" aria-pressed="false">Imágenes</button></div>
+<div class="probador"><div><label for="html">HTML de la página</label><textarea id="html" spellcheck="false"></textarea></div><div><label for="reglas">Tu plugin</label><textarea id="reglas" spellcheck="false"></textarea></div></div>
+<div id="res" role="status"></div>
+<p class="f"><button id="copiar">Copiar plugin</button><button id="ejemplo">Volver al ejemplo</button></p>
+<p>El navegador y Tomo entienden casi los mismos selectores, así que confirma siempre el resultado con el botón <strong>Probar</strong> de la app.</p></section>
+
+<section id="campos"><h2>Todos los campos</h2>
+<div class="t"><table><thead><tr><th>Campo</th><th>¿Obligatorio?</th><th>Para qué sirve</th></tr></thead><tbody>
+<tr><td><code>nombre</code>, <code>url</code></td><td>Sí</td><td>Nombre visible y dirección de la web</td></tr>
+<tr><td><code>idioma</code></td><td>No</td><td>Código del idioma; si falta, <code>es</code></td></tr>
+<tr><td><code>lista.ruta</code></td><td>Sí</td><td>Empieza por <code>/</code>. <code>{pagina}</code> se cambia por 1, 2, 3…</td></tr>
+<tr><td><code>lista.elemento</code>, <code>lista.enlace</code></td><td>Sí</td><td>Cada obra y la dirección de su página</td></tr>
+<tr><td><code>lista.titulo</code>, <code>lista.portada</code></td><td>No</td><td>Sin título, se usa todo el texto del elemento</td></tr>
+<tr><td><code>lista.siguiente</code></td><td>No</td><td>Algo que solo existe si hay más páginas. Sin él, Tomo lee solo la primera</td></tr>
+<tr><td><code>busqueda.ruta</code></td><td>No</td><td>Debe incluir <code>{texto}</code></td></tr>
+<tr><td><code>detalle</code></td><td>No</td><td><code>titulo</code>, <code>autor</code>, <code>descripcion</code>, <code>portada</code> y <code>generos</code> de la página de la obra</td></tr>
+<tr><td><code>capitulos.elemento</code>, <code>capitulos.enlace</code></td><td>Sí</td><td>Cada capítulo y su dirección</td></tr>
+<tr><td><code>capitulos.titulo</code>, <code>capitulos.fecha</code></td><td>No</td><td>Texto y fecha del capítulo</td></tr>
+<tr><td><code>capitulos.formatoFecha</code></td><td>No</td><td>Si falta, <code>yyyy-MM-dd</code>. Para 14/03/2026 es <code>dd/MM/yyyy</code></td></tr>
+<tr><td><code>capitulos.recientesPrimero</code></td><td>No</td><td>Si falta, <code>true</code></td></tr>
+<tr><td><code>paginas.imagen</code></td><td>Sí</td><td>Las imágenes del capítulo, en orden</td></tr>
+</tbody></table></div></section>
+
+<section id="fallos"><h2>Si algo falla</h2>
+<details><summary>No encontró obras</summary><p>Compara <code>lista.elemento</code> con el <em>código fuente</em>, no con el inspector: el inspector también muestra lo que añade JavaScript. Revisa además que los enlaces sean del mismo dominio que <code>url</code> (con o sin <code>www</code>), porque Tomo descarta los de otros sitios.</p></details>
+<details><summary>Salen logos o anuncios entre las páginas</summary><p>El selector es muy amplio. Empieza por el contenedor del lector, por ejemplo <code>.lector img@src</code>, o excluye con <code>:not(…)</code>.</p></details>
+<details><summary>Las imágenes son un cuadro gris o un ícono de carga</summary><p>La web pone la imagen real en otro atributo. Prueba <code>img@data-src</code>.</p></details>
+<details><summary>Dice que el JSON no es válido</summary><p>Suele ser una coma de más al final de un bloque, una coma que falta o comillas dobles dentro de un selector.</p></details>
+<details><summary>Falló con «HTTP error 403» o parecido</summary><p>La web no permite ese acceso. Tomo no intenta saltarse bloqueos, captchas ni pagos: respétalo y usa otra fuente.</p></details>
+<details><summary>Funcionaba y dejó de hacerlo</summary><p>Lo más probable es que la web cambiara su diseño. Vuelve a inspeccionarla y corrige el selector con <strong>Editar</strong>.</p></details></section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const PLUGIN={nombre:"Faro de Papel",url:"https://farodepapel.example",idioma:"es",
+ lista:{ruta:"/obras?p={pagina}",elemento:".obra",titulo:"h3",portada:"img@src",enlace:"a@href",siguiente:"a.siguiente"},
+ busqueda:{ruta:"/buscar?q={texto}"},detalle:{autor:".autor",descripcion:".resumen"},
+ capitulos:{elemento:"li.cap",titulo:"a",enlace:"a@href",fecha:"time",formatoFecha:"yyyy-MM-dd",recientesPrimero:false},
+ paginas:{imagen:".lector img@src"}};
+const HTML={
+lista:`<div class="obra">
+  <img src="/img/faro.jpg">
+  <h3>El faro dormido</h3>
+  <a href="/obra/faro">Leer</a>
+</div>
+<div class="obra">
+  <img src="/img/nubes.jpg">
+  <h3>Cartero de nubes</h3>
+  <a href="/obra/nubes">Leer</a>
+</div>
+<a class="siguiente" href="/obras?p=2">Más</a>`,
+capitulos:`<p class="autor">Autora de ejemplo</p>
+<ul>
+  <li class="cap"><a href="/leer/faro/1">Capítulo 1</a>
+    <time>2026-03-14</time></li>
+  <li class="cap"><a href="/leer/faro/2">Capítulo 2</a>
+    <time>2026-04-02</time></li>
+</ul>`,
+paginas:`<img class="logo" src="/logo.png">
+<div class="lector">
+  <img src="/p/faro-1-01.jpg">
+  <img src="/p/faro-1-02.jpg">
+</div>`};
+let modo="lista",paginas={...HTML};
+const abs=(v,base)=>{try{const u=new URL(v.trim(),base);return /^https?:$/.test(u.protocol)?u.href:null}catch{return null}};
+function leer(el,regla,base){
+  const i=regla.lastIndexOf("@"),sel=(i<0?regla:regla.slice(0,i)).trim(),at=i<0?null:regla.slice(i+1).trim();
+  return (sel?[...el.querySelectorAll(sel)]:[el]).map(e=>{
+    if(!at)return e.textContent.replace(/\s+/g," ").trim();
+    const v=e.getAttribute(at)||"";
+    if(at==="style"){const m=/url\(\s*['"]?([^'")]+)/.exec(v);return m&&abs(m[1],base)}
+    return ["href","src","data-src"].includes(at)?v.trim()&&abs(v,base):v.trim();
+  }).filter(Boolean);
+}
+const quitarRep=(a,f)=>a.filter((x,i)=>a.findIndex(y=>f(y)===f(x))===i);
+function calcular(){
+  const p=JSON.parse($("reglas").value);
+  const base=new URL(p.url).href,doc=new DOMParser().parseFromString($("html").value,"text/html");
+  const pedir=(o,...c)=>c.forEach(k=>{if(!p[o]?.[k])throw Error(`Falta «${o}.${k}».`)});
+  if(modo==="paginas"){pedir("paginas","imagen");return {n:"imágenes",filas:[...new Set(leer(doc.documentElement,p.paginas.imagen,base))]}}
+  pedir(modo,"elemento","enlace");
+  const r=p[modo];let fuera=0;
+  let filas=[...doc.querySelectorAll(r.elemento)].map(e=>{
+    const enlace=leer(e,r.enlace,base)[0],titulo=leer(e,r.titulo||"",base)[0];
+    if(!enlace||!titulo)return null;
+    if(new URL(enlace).host!==new URL(base).host){fuera++;return null}
+    const extra=modo==="lista"?r.portada&&leer(e,r.portada,base)[0]:r.fecha&&leer(e,r.fecha,base)[0];
+    return {titulo,enlace,extra};
+  }).filter(Boolean);
+  filas=quitarRep(filas,x=>x.enlace);
+  if(modo==="capitulos"&&r.recientesPrimero===false)filas.reverse();
+  let nota=fuera?` Descartados por ser de otro dominio: ${fuera}.`:"";
+  if(modo==="lista"&&r.siguiente)nota+=doc.querySelector(r.siguiente)?" Hay página siguiente.":" No hay página siguiente.";
+  return {n:modo==="lista"?"obras":"capítulos",nota,filas:filas.map(f=>[f.titulo,f.enlace,f.extra].filter(Boolean).join(" · "))};
+}
+function pintar(){
+  const b=document.createElement("strong"),ol=document.createElement("ol");let extra="";
+  try{const r=calcular();b.textContent=r.filas.length?`Encontró ${r.filas.length} ${r.n}.`:`No encontró ${r.n}. Revisa los selectores.`;extra=r.nota||"";
+    ol.append(...r.filas.slice(0,50).map(t=>Object.assign(document.createElement("li"),{textContent:t})))}
+  catch(e){b.textContent=e instanceof SyntaxError&&e.name==="SyntaxError"?"El JSON no es válido: "+e.message:e.name==="SyntaxError"?"Selector no válido: "+e.message:"Revisa tu plugin: "+e.message}
+  $("res").replaceChildren(b,extra,ol);
+}
+function elegir(m){paginas[modo]=$("html").value;modo=m;$("html").value=paginas[m];for(const x of $("modos").children)x.setAttribute("aria-pressed",x.dataset.m===m);pintar()}
+function ejemplo(){paginas={...HTML};$("html").value=paginas[modo];$("reglas").value=JSON.stringify(PLUGIN,null,2);pintar()}
+$("modos").onclick=e=>{const b=e.target.closest("button");if(b)elegir(b.dataset.m)};
+$("html").oninput=$("reglas").oninput=pintar;
+$("ejemplo").onclick=ejemplo;
+$("copiar").onclick=async()=>{const b=$("copiar");try{await navigator.clipboard.writeText($("reglas").value);b.textContent="Copiado"}catch{$("reglas").select();b.textContent="Cópialo con Cmd+C o Ctrl+C"}setTimeout(()=>b.textContent="Copiar plugin",2000)};
+ejemplo();
+}
+</script>
+</body>
+</html>

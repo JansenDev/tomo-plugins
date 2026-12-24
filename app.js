@@ -1,4 +1,4 @@
-import { PASOS, parsear, baseDe, extraer, proponer, adivinar, adivinarOpcion, validar, exportar, clave } from "./nucleo.js";
+import { PASOS, parsear, baseDe, extraer, proponer, adivinar, adivinarOpcion, rutaDeBusqueda, validar, exportar, clave } from "./nucleo.js";
 
 const $ = (id) => document.getElementById(id);
 function el(etiqueta, props = {}, ...hijos) {
@@ -111,10 +111,9 @@ function pintarPanel() {
   if (p === "final") {
     partes.push(el("h2", { textContent: "Datos del plugin" }),
       entrada("Nombre", P.nombre, (v) => { P.nombre = v; }, { id: "nombre", placeholder: "El que verás en Explorar" }),
-      entrada("Dirección de la web", P.url, (v) => { P.url = v; }, { type: "url", placeholder: "https://…" }),
+      entrada("Dirección de la web", P.url, (v) => { P.url = v; }, { type: "url", id: "web", placeholder: "https://…" }),
       entrada("Idioma", P.idioma, (v) => { P.idioma = v.trim(); }),
-      entrada("Búsqueda (opcional)", P.busqueda.ruta, (v) => { P.busqueda.ruta = v.trim(); }, { placeholder: "/buscar?q={texto}" }),
-      el("p", { className: "nota", textContent: "Sin búsqueda, Tomo filtra la lista por título." }));
+      ...panelBusqueda());
   } else {
     const [que, donde, bien] = INTRO[p];
     partes.push(el("h2", { textContent: NOMBRES[p] }), el("p", { textContent: que }), el("p", { className: "muestra", textContent: { lista: "Esta página es una muestra: las reglas leerán todo el catálogo, no solo estas obras.", capitulos: "Esta obra es una muestra: las reglas servirán para todas las obras de la web.", paginas: "Este capítulo es una muestra: las reglas servirán para todos los capítulos." }[p] }), el("p", {}, el("strong", { textContent: "Qué página usar: " }), donde), el("p", {}, el("strong", { textContent: "Cómo saber si quedó bien: " }), bien), entrada("Dirección de esta página", S.paginas[p].dir, cambiarDir, { id: "dir", type: "url", placeholder: "https://…" }));
@@ -179,6 +178,32 @@ async function probarOtra() {
   if (!n) return decir("Aquí las reglas no encuentran nada. Compara esta página con tu muestra: quizá señalaste algo que solo existe en ella.");
   decir(el("strong", { textContent: `Funciona: encontró ${n} ${que[n === 1 ? 0 : 1]}.` }),
     S.paso === "capitulos" ? el("ul", {}, r.items.slice(0, 5).map((o) => el("li", { textContent: [o.titulo, o.version].filter(Boolean).join(" · ") }))) : "");
+}
+
+// --- Búsqueda ---
+function panelBusqueda() {
+  const B = S.plugin.busqueda, estado = el("p", { className: "nota", id: "busca-estado", aria: { role: "status" } });
+  const contar = () => { estado.textContent = B.ruta ? B.ruta.includes("{pagina}") ? "Tomo usará el buscador de la web y pedirá más páginas de resultados." : "Tomo usará el buscador de la web." : "Vacío: Tomo buscará por título en la lista que ya lee."; };
+  const ruta = el("input", { type: "text", id: "busca-ruta", value: B.ruta, spellcheck: false, autocapitalize: "off", oninput: (e) => { B.ruta = e.target.value.trim(); contar(); refrescar(); } });
+  const dir = el("input", { type: "url", id: "busca-dir", placeholder: "https://ejemplo.com/buscar?q=faro" }), palabra = el("input", { type: "text", id: "busca-palabra", placeholder: "faro" });
+  const crear = () => {
+    if (!dir.value.trim() || !palabra.value.trim()) return;
+    const r = rutaDeBusqueda(dir.value, palabra.value, S.plugin.url);
+    if (r.error) { estado.textContent = r.error; return; }
+    B.ruta = ruta.value = r.ruta; contar(); refrescar();
+  };
+  dir.oninput = palabra.oninput = crear;
+  contar();
+  return [el("h2", { textContent: "Búsqueda (opcional)" }),
+    el("ol", { className: "pasos-busca" }, ["Abre la web y busca una palabra, por ejemplo «faro».", "Copia la dirección de la página de resultados. Si hay varias páginas, entra en la 2 y copia esa.", "Pégala aquí y escribe la palabra que buscaste."].map((t) => el("li", { textContent: t }))),
+    el("label", { className: "c" }, "Dirección de los resultados", dir),
+    el("label", { className: "c" }, "Palabra que buscaste", palabra),
+    el("label", { className: "c" }, "Ruta de búsqueda (se crea sola)", ruta), estado];
+}
+/** Paso y campo donde se corrige cada aviso. */
+function arreglar(t) {
+  const [paso, id] = /imágenes/.test(t) ? ["paginas", "r-imagen"] : /capítulo/.test(t) ? ["capitulos", "r-elemento"] : /ruta de la lista/.test(t) ? ["lista", "ruta"] : /obra/.test(t) ? ["lista", "r-elemento"] : /búsqueda/.test(t) ? ["final", "busca-dir"] : /nombre/.test(t) ? ["final", "nombre"] : /dirección de la web/.test(t) ? ["final", "web"] : [];
+  return paso && el("button", { type: "button", textContent: "Ir al campo", aria: { "aria-label": `Ir al campo: ${t}` }, onclick: () => { if (S.paso !== paso) ir(paso); $(id)?.focus(); } });
 }
 
 // --- Página cargada ---
@@ -281,7 +306,7 @@ function usar(html) {
 function pintarFinal() {
   const faltan = validar(S.plugin), vacios = PASOS.filter((p) => { const r = resultado(p); return r && !r.items.length; });
   const caja = el("div", { className: "final" }, el("h2", { textContent: faltan.length ? "Falta poco" : "Tu plugin está listo" }));
-  if (faltan.length) caja.append(el("div", { className: "res" }, el("ul", {}, faltan.map((t) => el("li", { textContent: t })))));
+  if (faltan.length) caja.append(el("div", { className: "res" }, el("ul", {}, faltan.map((t) => el("li", {}, t, " ", arreglar(t))))));
   else {
     const json = JSON.stringify(exportar(S.plugin), null, 2);
     if (vacios.length) caja.append(el("p", { className: "res", textContent: `Ojo: no encuentra nada en ${vacios.map((v) => NOMBRES[v].toLowerCase()).join(" ni en ")}.` }));

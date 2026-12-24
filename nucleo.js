@@ -212,6 +212,26 @@ export function adivinar(paso, sel, doc) {
   return r;
 }
 
+// --- Búsqueda ---
+/** Convierte la dirección de unos resultados en ruta: la palabra pasa a {texto} y el número de página a {pagina}. */
+export function rutaDeBusqueda(dir, palabra, url) {
+  let u; try { u = new URL(dir.trim()); } catch { return { error: "Pega la dirección completa, empezando por https://." }; }
+  const plano = (t) => { try { t = decodeURIComponent(t.replace(/\+/g, " ")); } catch {} return t.trim().toLowerCase(); };
+  const buscada = plano(encodeURIComponent(palabra));
+  if (!buscada) return { error: "Escribe la palabra que buscaste." };
+  try { if (new URL(url).host !== u.host) return { error: "Esa dirección es de otra web." }; } catch {}
+  const esPagina = /^(page|pagina|página|pag|paged|p|pg)$/i;
+  const partes = u.pathname.split("/");
+  const camino = partes.map((x, i) => (x && plano(x) === buscada ? "{texto}" : /^\d+$/.test(x) && esPagina.test(plano(partes[i - 1] || "")) ? "{pagina}" : x)).join("/");
+  const consulta = u.search.slice(1).split("&").filter(Boolean).map((x) => {
+    const i = x.indexOf("="), k = i < 0 ? x : x.slice(0, i), v = i < 0 ? "" : x.slice(i + 1);
+    if (v && plano(v) === buscada) return `${k}={texto}`;
+    return /^\d+$/.test(v) && esPagina.test(plano(k)) ? `${k}={pagina}` : x;
+  }).join("&");
+  const ruta = camino + (consulta && `?${consulta}`);
+  return ruta.includes("{texto}") ? { ruta } : { error: `No veo «${palabra.trim()}» en esa dirección. Si no cambia al buscar, Tomo no puede usar ese buscador: deja la búsqueda vacía.` };
+}
+
 // --- Validar y exportar ---
 export const clave = (n) => (n || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
 export function validar(p) {
@@ -220,7 +240,7 @@ export function validar(p) {
   let u; try { u = new URL(p.url); } catch {}
   if (!u || !/^https?:$/.test(u.protocol)) f.push("La dirección de la web debe empezar por https://.");
   if (!p.lista.ruta?.startsWith("/")) f.push("La ruta de la lista debe empezar por /.");
-  if (p.busqueda?.ruta && !(p.busqueda.ruta.startsWith("/") && p.busqueda.ruta.includes("{texto}"))) f.push("La ruta de búsqueda debe empezar por / e incluir {texto}.");
+  if (p.busqueda?.ruta && !(p.busqueda.ruta.startsWith("/") && p.busqueda.ruta.includes("{texto}"))) f.push("La ruta de búsqueda no sirve: créala con la dirección de unos resultados, o déjala vacía.");
   req(p.lista.elemento, "Falta señalar cada obra."); req(p.lista.enlace, "Falta el enlace de cada obra.");
   req(p.capitulos.elemento, "Falta señalar cada capítulo."); const o = p.capitulos.opciones;
   req(o?.elemento ? o.enlace : p.capitulos.enlace, "Falta el enlace de cada capítulo.");

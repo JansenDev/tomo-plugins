@@ -188,7 +188,7 @@ function pintarFinal() {
     caja.append(el("div", { className: "fila" },
       el("button", { type: "button", id: "descargar", className: "fuerte", textContent: "Descargar plugin", onclick: () => { const a = el("a", { href: URL.createObjectURL(new Blob([json], { type: "application/json" })), download: `${clave(S.plugin.nombre)}.json` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); } }),
       el("button", { type: "button", textContent: "Copiar", onclick: async () => { try { await navigator.clipboard.writeText(json); avisar("Copiado. Pégalo en Tomo."); } catch { avisar("No se pudo copiar: selecciona el texto."); } } })),
-      el("p", { textContent: "En Tomo: Más → Ajustes → Explorar → Plugins → Agregar. Pega el contenido y toca Probar." }), el("pre", { id: "json", tabIndex: 0, textContent: json }));
+      el("p", { textContent: "En Tomo: Más → Ajustes → Explorar → Plugins → Importar, y elige el archivo descargado. Si lo copiaste, usa Agregar y pégalo. Después toca Probar." }), el("pre", { id: "json", tabIndex: 0, textContent: json }));
   }
   $("pagina").append(caja);
 }
@@ -223,7 +223,9 @@ $("abrir").onclick = () => $("archivo-plugin").click();
 $("archivo-plugin").onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   try {
-    const j = JSON.parse(await f.text()); if (!j.lista || !j.capitulos || !j.paginas) throw 0;
+    let j = JSON.parse(await f.text());
+    if (Array.isArray(j)) { if (j.length !== 1) return avisar("Ese archivo trae varios plugins. En Tomo, exporta solo el que quieres editar."); j = j[0]; }
+    if (!j.lista || !j.capitulos || !j.paginas) throw 0;
     if (!seguro()) return;
     const n = vacio();
     for (const [k, v] of Object.entries(j)) if (k in n.plugin) n.plugin[k] = v && typeof v === "object" ? { ...n.plugin[k], ...v } : v;

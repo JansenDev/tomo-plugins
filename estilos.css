@@ -19,6 +19,9 @@ label.c{display:grid;gap:4px;font-weight:600}input[type=text],input[type=url],te
 .regla input,textarea{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px}textarea{height:260px;resize:vertical}
 .regla{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;border-radius:12px}.regla label{grid-column:1/-1;font-weight:600}.regla.activa button{background:var(--coral);border-color:var(--coral);color:#2a0d05}
 .explica{grid-column:1/-1;display:grid;gap:6px;font-size:15px;line-height:1.45;padding:10px 12px;background:var(--campo);border-radius:10px}#panel>p{font-size:15px}
+.muestra{border-left:4px solid var(--coral);padding:4px 0 4px 12px}
+dialog{width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;border:1px solid var(--linea);border-radius:16px;padding:22px;background:var(--bg);color:var(--ink)}dialog[open]{display:grid;gap:14px}dialog::backdrop{background:#0009}dialog textarea{height:150px;margin-top:8px}
+select{font:inherit;width:100%;min-height:42px;color:inherit;background:var(--campo);border:1px solid var(--linea);border-radius:10px;padding:8px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{min-height:34px;font:13px ui-monospace,Menlo,monospace;padding:4px 9px;overflow-wrap:anywhere}.chips button[aria-pressed=true]{background:var(--verde);color:#fff6e6}
 .res{border-top:3px solid var(--coral);background:var(--campo);padding:10px 14px;border-radius:0 0 10px 10px}.res ul{margin:6px 0 0;padding-left:20px}
 details summary{cursor:pointer;font-weight:600;margin-bottom:10px}details .regla{margin-bottom:14px}

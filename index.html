@@ -34,6 +34,16 @@
   </section>
   <section id="lado" aria-label="Vista previa en Tomo"><div class="movil"><div class="pantalla" id="movil"></div></div></section>
 </main>
+<dialog id="otra" aria-labelledby="otra-titulo">
+  <h2 id="otra-titulo"></h2>
+  <p>Usa las mismas reglas con una página distinta. Tu muestra no cambia.</p>
+  <label class="c">Elige una de las encontradas<select id="otra-lista"></select></label>
+  <label class="c">Dirección de la página<input type="url" id="otra-dir" placeholder="https://…"></label>
+  <div id="otra-pegar"><p><a id="otra-abrir" target="_blank" rel="noopener noreferrer">Abrir esa página</a>, copia su código fuente y pégalo aquí.</p>
+  <label for="otra-html" class="oculto">Código fuente de la otra página</label><textarea id="otra-html" spellcheck="false" placeholder="Código fuente de la otra página"></textarea></div>
+  <div class="res" id="otra-res" role="status" hidden></div>
+  <div class="fila"><button type="button" id="otra-probar" class="fuerte">Probar reglas</button><button type="button" id="otra-cerrar">Cerrar</button></div>
+</dialog>
 <div id="aviso" role="status"></div>
 <script type="module" src="app.js"></script>
 </body>

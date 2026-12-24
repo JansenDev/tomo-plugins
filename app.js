@@ -18,7 +18,7 @@ const OPCIONES = [["opciones.elemento", "Cada enlace del capítulo"], ["opciones
 // Qué es cada paso y cada campo: qué señalar, cómo reconocer que quedó bien y qué hacer si no.
 const INTRO = {
   lista: ["Aquí le dices a Tomo qué obras hay en la web.", "Busca una página que las muestre todas, como «Catálogo», «Series» o «Biblioteca». Evita la portada si solo enseña novedades.", "Quedó bien si el número de abajo coincide con las obras que ves y el celular muestra cada título con su portada."],
-  capitulos: ["Aquí le dices qué capítulos tiene una obra.", "Entra en una obra que tenga varios capítulos y carga esa página. Las reglas servirán para todas las demás obras.", "Quedó bien si salen todos los capítulos, sin menús ni «Leer más» entre ellos, y el más reciente está arriba en el celular."],
+  capitulos: ["Aquí le dices qué capítulos tiene una obra.", "Entra en una obra que tenga varios capítulos y carga esa página.", "Quedó bien si salen todos los capítulos, sin menús ni «Leer más» entre ellos, y el más reciente está arriba en el celular."],
   paginas: ["Aquí le dices qué imágenes forman un capítulo.", "Abre un capítulo y carga la página donde se lee. Si la web deja elegir, usa el modo «todas las páginas» o «cascada»: Tomo lee solo las imágenes de esa página.", "Quedó bien si el número coincide con las páginas del capítulo y en el celular no aparecen logos ni anuncios."],
 };
 const AYUDA = {
@@ -55,9 +55,9 @@ function avisar(t) { $("aviso").textContent = t; clearTimeout(reloj); reloj = se
 
 const docDe = (paso) => (docs[paso] ??= parsear(S.paginas[paso].html));
 const dirDe = (paso) => S.paginas[paso].dir || S.plugin.url;
-function resultado(paso) {
-  if (!S.paginas[paso].html) return null;
-  try { return extraer(paso, { ...S.plugin, url: new URL(S.plugin.url).origin }, docDe(paso), dirDe(paso)); }
+function resultado(paso) { return S.paginas[paso].html ? probar(paso, docDe(paso), dirDe(paso)) : null; }
+function probar(paso, doc, dir) {
+  try { return extraer(paso, { ...S.plugin, url: new URL(S.plugin.url).origin }, doc, dir); }
   catch (e) { return { items: [], fuera: 0, error: e.name === "SyntaxError" ? "Un selector no es válido." : "Escribe la dirección completa de la página." }; }
 }
 /** Objeto y clave donde vive un campo: «titulo», «detalle.autor» u «opciones.enlace». */
@@ -117,7 +117,7 @@ function pintarPanel() {
       el("p", { className: "nota", textContent: "Sin búsqueda, Tomo filtra la lista por título." }));
   } else {
     const [que, donde, bien] = INTRO[p];
-    partes.push(el("h2", { textContent: NOMBRES[p] }), el("p", { textContent: que }), el("p", {}, el("strong", { textContent: "Qué página usar: " }), donde), el("p", {}, el("strong", { textContent: "Cómo saber si quedó bien: " }), bien), entrada("Dirección de esta página", S.paginas[p].dir, cambiarDir, { id: "dir", type: "url", placeholder: "https://…" }));
+    partes.push(el("h2", { textContent: NOMBRES[p] }), el("p", { textContent: que }), el("p", { className: "muestra", textContent: { lista: "Esta página es una muestra: las reglas leerán todo el catálogo, no solo estas obras.", capitulos: "Esta obra es una muestra: las reglas servirán para todas las obras de la web.", paginas: "Este capítulo es una muestra: las reglas servirán para todos los capítulos." }[p] }), el("p", {}, el("strong", { textContent: "Qué página usar: " }), donde), el("p", {}, el("strong", { textContent: "Cómo saber si quedó bien: " }), bien), entrada("Dirección de esta página", S.paginas[p].dir, cambiarDir, { id: "dir", type: "url", placeholder: "https://…" }));
     if (p === "lista") partes.push(entrada("Ruta de la lista", P.lista.ruta, (v) => { P.lista.ruta = v.trim(); }, { id: "ruta", placeholder: "/obras?p={pagina}" }), el("p", { className: "nota", textContent: "Si la lista tiene varias páginas, cambia el número por {pagina}." }));
     CAMPOS[p].forEach((c) => { if (p === "capitulos" && c[0] === "enlace" && conOpciones()) return; partes.push(regla(c)); if (c[0] === S.campo) partes.push(chips()); });
     if (p === "capitulos") {
@@ -132,7 +132,7 @@ function pintarPanel() {
         entrada("Formato de la fecha", P.capitulos.formatoFecha || "", (v) => { P.capitulos.formatoFecha = v.trim(); }, { placeholder: "yyyy-MM-dd" }),
         el("details", { open: S.campo.startsWith("detalle.") || DETALLE.some(([c]) => valor(c)) }, el("summary", { textContent: "Ficha de la obra (opcional)" }), DETALLE.flatMap((c) => [regla(c), c[0] === S.campo && chips()])));
     }
-    partes.push(el("div", { className: "res", id: "resumen", aria: { role: "status" } }), el("button", { type: "button", className: "fuerte", textContent: p === "paginas" ? "Revisar y descargar" : `Seguir con ${NOMBRES[PASOS[PASOS.indexOf(p) + 1]].toLowerCase()}`, onclick: () => ir([...PASOS, "final"][PASOS.indexOf(p) + 1]) }));
+    partes.push(el("div", { className: "res", id: "resumen", aria: { role: "status" } }), p !== "lista" && el("button", { type: "button", id: "probar-otra", textContent: p === "capitulos" ? "Probar con otra obra" : "Probar con otro capítulo", onclick: abrirOtra }), el("button", { type: "button", className: "fuerte", textContent: p === "paginas" ? "Revisar y descargar" : `Seguir con ${NOMBRES[PASOS[PASOS.indexOf(p) + 1]].toLowerCase()}`, onclick: () => ir([...PASOS, "final"][PASOS.indexOf(p) + 1]) }));
   }
   $("panel").replaceChildren(...partes.filter(Boolean));
   pintarResumen();
@@ -149,6 +149,36 @@ function pintarResumen() {
   if (r?.fuera) t += ` Descartó ${r.fuera} por llevar a otro dominio.`;
   if (r?.siguiente != null) t += r.siguiente ? " Hay página siguiente." : " No hay página siguiente.";
   c.textContent = t;
+}
+
+// --- Probar las mismas reglas con otra página ---
+const mia = (d) => { try { return new URL(d).origin === location.origin; } catch { return false; } };
+function abrirOtra() {
+  const obra = S.paso === "capitulos", hallados = resultado(obra ? "lista" : "capitulos")?.items || [];
+  const usada = S.paginas[S.paso].dir;
+  $("otra-titulo").textContent = obra ? "Probar con otra obra" : "Probar con otro capítulo";
+  $("otra-lista").replaceChildren(el("option", { value: "", textContent: hallados.length ? "Elegir…" : "Carga antes el paso anterior o escribe la dirección" }),
+    ...hallados.filter((o) => o.enlace !== usada).slice(0, 200).map((o) => el("option", { value: o.enlace, textContent: [o.titulo, o.version].filter(Boolean).join(" · ") })));
+  $("otra-dir").value = ""; $("otra-html").value = ""; $("otra-res").hidden = true;
+  cambiarOtra(); $("otra").showModal();
+}
+function cambiarOtra() {
+  const d = $("otra-dir").value.trim(), a = $("otra-abrir");
+  // El ejemplo está en esta misma web y se puede leer sin pegar nada.
+  $("otra-pegar").hidden = mia(d); $("otra-res").hidden = true;
+  if (/^https?:\/\//.test(d)) a.href = d; else a.removeAttribute("href");
+}
+async function probarOtra() {
+  const dir = $("otra-dir").value.trim(), decir = (...h) => { $("otra-res").replaceChildren(...h); $("otra-res").hidden = false; };
+  if (!/^https?:\/\/[^/]/.test(dir)) return decir("Escribe la dirección completa de la página.");
+  let html = $("otra-html").value;
+  if (mia(dir)) try { const r = await fetch(dir); if (!r.ok) throw 0; html = await r.text(); } catch { return decir("No se pudo cargar esa página."); }
+  if (!/<[a-z]/i.test(html)) return decir("Pega el código fuente de esa página.");
+  const r = probar(S.paso, parsear(html), dir), n = r.capitulos ?? r.items.length, que = S.paso === "capitulos" ? ["capítulo", "capítulos"] : ["imagen", "imágenes"];
+  if (r.error) return decir(r.error);
+  if (!n) return decir("Aquí las reglas no encuentran nada. Compara esta página con tu muestra: quizá señalaste algo que solo existe en ella.");
+  decir(el("strong", { textContent: `Funciona: encontró ${n} ${que[n === 1 ? 0 : 1]}.` }),
+    S.paso === "capitulos" ? el("ul", {}, r.items.slice(0, 5).map((o) => el("li", { textContent: [o.titulo, o.version].filter(Boolean).join(" · ") }))) : "");
 }
 
 // --- Página cargada ---
@@ -183,7 +213,22 @@ function pintarPagina() {
   }, 50);
   ayuda();
 }
+/** Muestra las imágenes que la web deja ocultas hasta que su JavaScript, que aquí no corre, las carga. */
+function destapar(d) {
+  const v = d.defaultView; if (!v) return;
+  const fijar = (x, k, val) => x.style.setProperty(k, val, "important");
+  for (const img of d.querySelectorAll("img")) {
+    if (v.getComputedStyle(img).display === "none") fijar(img, "display", "block");
+    for (let x = img, i = 0; x && x !== d.body && i < 4; x = x.parentElement, i++) {
+      const c = v.getComputedStyle(x);
+      if (Number(c.opacity) < 0.1) { fijar(x, "transition", "none"); fijar(x, "animation", "none"); fijar(x, "opacity", "1"); }
+      if (x === img && c.visibility === "hidden") fijar(x, "visibility", "visible");
+    }
+  }
+}
 function prepararMarco(d) {
+  // Los estilos de la web pueden llegar tarde: se repite cuando terminan de cargar.
+  if (S.paso === "paginas") { destapar(d); d.addEventListener("load", (e) => { if (e.target.localName === "link") destapar(d); }, true); d.defaultView.addEventListener("load", () => destapar(d)); }
   let sobre;
   d.addEventListener("mouseover", (e) => { sobre?.removeAttribute("data-tomo-sobre"); sobre = e.target; sobre.setAttribute("data-tomo-sobre", ""); });
   d.addEventListener("submit", (e) => e.preventDefault(), true);
@@ -255,7 +300,7 @@ function pintarMovil() {
   const nada = (t) => el("p", { className: "nota", textContent: t });
   let c;
   if (movil === "lista") c = [el("h3", { textContent: S.plugin.nombre || "Tu plugin" }), r?.items.length ? el("div", { className: "rejilla" }, r.items.slice(0, 60).map((o) => el("button", { type: "button", className: "obra", onclick: () => { movil = "capitulos"; pintarMovil(); } }, el("div", { className: "tapa" }, o.extra && imagen(o.extra)), o.titulo))) : nada("Aquí saldrán las obras.")];
-  else if (movil === "capitulos") c = [volver("lista", "Obras"), el("h3", { textContent: r?.detalle?.titulo || "Una obra" }), ...["autor", "generos", "descripcion"].map((k) => r?.detalle?.[k] && nada(r.detalle[k])), ...(r?.items.length ? r.items.slice(0, 100).map((o) => el("button", { type: "button", className: "cap", onclick: () => { movil = "paginas"; pintarMovil(); } }, o.titulo, (o.extra || o.version) && el("small", { textContent: [o.extra, o.version].filter(Boolean).join(" · ") }))) : [nada("Aquí saldrán los capítulos.")])];
+  else if (movil === "capitulos") c = [volver("lista", "Obras"), el("h3", { textContent: r?.detalle?.titulo || "Una obra" }), r && nada("Muestra: en Tomo, cada obra abre sus propios capítulos."), ...["autor", "generos", "descripcion"].map((k) => r?.detalle?.[k] && nada(r.detalle[k])), ...(r?.items.length ? r.items.slice(0, 100).map((o) => el("button", { type: "button", className: "cap", onclick: () => { movil = "paginas"; pintarMovil(); } }, o.titulo, (o.extra || o.version) && el("small", { textContent: [o.extra, o.version].filter(Boolean).join(" · ") }))) : [nada("Aquí saldrán los capítulos.")])];
   else c = [volver("capitulos", "Capítulos"), ...(r?.items.length ? r.items.slice(0, 40).map((s) => imagen(s, "hoja")) : [nada("Aquí saldrán las páginas del capítulo.")])];
   $("movil").replaceChildren(...c.filter(Boolean));
 }
@@ -273,6 +318,10 @@ $("cargar").ondragover = (e) => { e.preventDefault(); $("cargar").classList.add(
 $("cargar").ondragleave = () => $("cargar").classList.remove("encima");
 $("cargar").ondrop = async (e) => { $("cargar").classList.remove("encima"); const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); usar(await f.text()); } };
 $("cambiar").onclick = () => { S.paginas[S.paso].html = ""; delete docs[S.paso]; guardar(); pintar(); };
+$("otra-lista").onchange = (e) => { $("otra-dir").value = e.target.value; $("otra-html").value = ""; cambiarOtra(); };
+$("otra-dir").oninput = cambiarOtra;
+$("otra-probar").onclick = probarOtra;
+$("otra-cerrar").onclick = () => $("otra").close();
 $("nuevo").onclick = () => { if (!seguro()) return; S = vacio(); docs = {}; ir("lista"); };
 $("abrir").onclick = () => $("archivo-plugin").click();
 $("archivo-plugin").onchange = async (e) => {

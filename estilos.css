@@ -19,7 +19,8 @@ label.c{display:grid;gap:4px;font-weight:600}input[type=text],input[type=url],te
 .regla input,textarea{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px}textarea{height:260px;resize:vertical}
 .regla{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;border-radius:12px}.regla label{grid-column:1/-1;font-weight:600}.regla.activa button{background:var(--coral);border-color:var(--coral);color:#2a0d05}
 .explica{grid-column:1/-1;display:grid;gap:6px;font-size:15px;line-height:1.45;padding:10px 12px;background:var(--campo);border-radius:10px}#panel>p{font-size:15px}
-.pasos-busca{margin:0;padding-left:22px;font-size:15px}.final li{margin-bottom:8px}.final li button{margin-left:6px}
+.ficha{width:100%;max-width:680px;margin:0 auto;padding:36px 20px 56px;display:grid;gap:14px}.ficha a:not(.boton){color:inherit}.ficha .boton{text-decoration:none}.ficha h2{margin-top:14px}.ficha ol{margin:0;padding-left:22px;display:grid;gap:6px}
+.pasos-busca{margin:0;padding-left:22px;font-size:15px}.final a{color:inherit}.final li{margin-bottom:8px}.final li button{margin-left:6px}
 .muestra{border-left:4px solid var(--coral);padding:4px 0 4px 12px}
 dialog{width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;border:1px solid var(--linea);border-radius:16px;padding:22px;background:var(--bg);color:var(--ink)}dialog[open]{display:grid;gap:14px}dialog::backdrop{background:#0009}dialog textarea{height:150px;margin-top:8px}
 select{font:inherit;width:100%;min-height:42px;color:inherit;background:var(--campo);border:1px solid var(--linea);border-radius:10px;padding:8px}

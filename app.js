@@ -313,7 +313,7 @@ function pintarFinal() {
     caja.append(el("div", { className: "fila" },
       el("button", { type: "button", id: "descargar", className: "fuerte", textContent: "Descargar plugin", onclick: () => { const a = el("a", { href: URL.createObjectURL(new Blob([json], { type: "application/json" })), download: `${clave(S.plugin.nombre)}.json` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); } }),
       el("button", { type: "button", textContent: "Copiar", onclick: async () => { try { await navigator.clipboard.writeText(json); avisar("Copiado. Pégalo en Tomo."); } catch { avisar("No se pudo copiar: selecciona el texto."); } } })),
-      el("p", { textContent: "Antes de descargarlo, revisa en el celular simulado una obra, sus capítulos y sus páginas. Si puedes, carga en los pasos 2 y 3 otra obra distinta: si también funciona, las reglas son buenas." }), el("p", { textContent: "En Tomo: Explorar → Plugins → Importar, y elige el archivo descargado. Si lo copiaste, usa Pegar reglas. Después toca Probar." }), el("pre", { id: "json", tabIndex: 0, textContent: json }));
+      el("p", { textContent: "Antes de descargarlo, revisa en el celular simulado una obra, sus capítulos y sus páginas. Si puedes, carga en los pasos 2 y 3 otra obra distinta: si también funciona, las reglas son buenas." }), el("p", {}, "¿Aún no tienes la app? ", el("a", { href: "tomo.html", textContent: "Descarga Tomo" }), "."), el("p", { textContent: "En Tomo: Explorar → Plugins → Importar, y elige el archivo descargado. Si lo copiaste, usa Pegar reglas. Después toca Probar." }), el("pre", { id: "json", tabIndex: 0, textContent: json }));
   }
   $("pagina").append(caja);
 }

@@ -373,4 +373,6 @@ $("ejemplo").onclick = async () => {
     S = n; docs = {}; ir("lista");
   } catch { avisar("No se pudo cargar el ejemplo."); }
 };
+// En iPhone y iPad el APK no sirve.
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) $("apk").hidden = true;
 pintar();

@@ -4,7 +4,7 @@ body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1
 .oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 h1,h2,h3,p{margin:0}h1{font-size:22px}h2{font-size:22px;line-height:1.2}
 header{background:var(--verde);color:#fff6e6;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 20px}
-header .acciones{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}header a{color:inherit;padding:8px}
+header .acciones{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}header a{color:inherit;padding:8px}header a.fuerte{color:#2a0d05;padding:6px 14px;text-decoration:none}
 button,.boton{font:inherit;font-weight:600;min-height:42px;padding:6px 14px;border-radius:10px;border:1px solid var(--linea);background:none;color:inherit;cursor:pointer;display:inline-flex;align-items:center}
 header button{border-color:#ffffff55}.fuerte{background:var(--coral);border-color:var(--coral);color:#2a0d05}button:disabled{opacity:.45;cursor:default}
 :focus-visible,.boton:focus-within{outline:3px solid var(--coral);outline-offset:2px}
